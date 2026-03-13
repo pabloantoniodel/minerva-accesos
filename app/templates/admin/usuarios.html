@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Usuarios — Admin{% endblock %}
+{% block content %}
+<h1 class="h2 mb-4">Usuarios</h1>
+<table class="table table-striped">
+    <thead>
+        <tr><th>Id</th><th>Email</th><th>Nombre</th><th>Admin</th><th>Alta</th></tr>
+    </thead>
+    <tbody>
+        {% for u in usuarios %}
+        <tr>
+            <td>{{ u.id }}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.name or '—' }}</td>
+            <td>{% if u.is_admin %}<span class="badge bg-danger">Sí</span>{% else %}No{% endif %}</td>
+            <td>{{ u.created_at.strftime('%d/%m/%Y') if u.created_at else '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

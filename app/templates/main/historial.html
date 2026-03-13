@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Historial — Minerva Accesos{% endblock %}
+{% block content %}
+<h1 class="h2 mb-4">Mi historial</h1>
+
+<div class="mb-3">
+    <a href="{{ url_for('main.export_csv') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-download me-1"></i>Exportar CSV
+    </a>
+</div>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Fecha</th>
+            <th>Hora entrada</th>
+            <th>Hora salida</th>
+            <th>Minutos</th>
+            <th>Estado</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in filas %}
+        {% for t in r.tramos %}
+        <tr>
+            <td>{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+            <td>{{ t.hora_entrada.strftime('%H:%M') if t.hora_entrada else '—' }}</td>
+            <td>{{ t.hora_salida.strftime('%H:%M') if t.hora_salida else '—' }}</td>
+            <td>{{ t.minutos }} min</td>
+            <td>{% if loop.index == r.tramos|length %}
+                {% if r.completo %}<span class="badge bg-success">Completo</span>{% else %}<span class="badge bg-warning">Incompleto</span>{% endif %}
+                {% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% if r.tramos %}
+        <tr class="table-light">
+            <td><strong>{{ r.fecha.strftime('%d/%m/%Y') }} total</strong></td>
+            <td colspan="2"></td>
+            <td><strong>{{ (r.minutos // 60)|int }}h {{ r.minutos % 60 }}min</strong></td>
+            <td></td>
+        </tr>
+        {% else %}
+        <tr>
+            <td>{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+            <td colspan="3" class="text-muted">Sin fichajes</td>
+            <td>—</td>
+        </tr>
+        {% endif %}
+        {% else %}
+        <tr><td colspan="5" class="text-muted">Sin registros.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if total_paginas > 1 %}
+<nav>
+    <ul class="pagination">
+        <li class="page-item {{ 'disabled' if pagina <= 1 else '' }}">
+            <a class="page-link" href="{{ url_for('main.historial', page=pagina-1) if pagina > 1 else '#' }}">Anterior</a>
+        </li>
+        <li class="page-item disabled"><span class="page-link">{{ pagina }} / {{ total_paginas }}</span></li>
+        <li class="page-item {{ 'disabled' if pagina >= total_paginas else '' }}">
+            <a class="page-link" href="{{ url_for('main.historial', page=pagina+1) if pagina < total_paginas else '#' }}">Siguiente</a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

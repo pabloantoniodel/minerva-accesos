@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Editar fichaje — Admin{% endblock %}
+{% block content %}
+<h1 class="h2 mb-4">Editar fichaje</h1>
+<form method="post" action="">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3">
+        <label class="form-label">Usuario</label>
+        <input type="text" class="form-control" value="{{ fichaje.user.email if fichaje.user else fichaje.user_id }}" disabled>
+    </div>
+    <div class="mb-3">
+        <label for="fecha_hora" class="form-label">Fecha y hora</label>
+        <input type="datetime-local" class="form-control" id="fecha_hora" name="fecha_hora"
+               value="{{ fichaje.fecha_hora.strftime('%Y-%m-%dT%H:%M') if fichaje.fecha_hora else '' }}">
+    </div>
+    <div class="mb-3">
+        <label for="tipo" class="form-label">Tipo</label>
+        <select name="tipo" id="tipo" class="form-select">
+            <option value="entrada" {{ 'selected' if fichaje.tipo == 'entrada' else '' }}>Entrada</option>
+            <option value="salida" {{ 'selected' if fichaje.tipo == 'salida' else '' }}>Salida</option>
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Guardar</button>
+    <a href="{{ url_for('admin.fichajes', user_id=fichaje.user_id) }}" class="btn btn-secondary">Volver</a>
+</form>
+{% endblock %}

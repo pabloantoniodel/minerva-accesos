@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Panel — Minerva Accesos{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <h1 class="h2 mb-0">Panel de fichaje</h1>
+    <div class="text-muted" id="reloj"></div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Información del dispositivo</h5>
+                <p class="mb-0"><strong>IP (pública/proxy):</strong> <span id="ip-cliente">—</span></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card border-primary">
+            <div class="card-body text-center">
+                <h6 class="text-muted">Horas hoy</h6>
+                <h2 id="horas-hoy">{{ (minutos_hoy // 60)|int }}h {{ minutos_hoy % 60 }}min</h2>
+                <small class="text-{{ 'success' if completo_hoy else 'warning' }}">
+                    {{ 'Día completo' if completo_hoy else 'Falta fichar salida' }}
+                </small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <h6 class="text-muted">Horas esta semana</h6>
+                <h2>{{ (total_semana_minutos // 60)|int }}h {{ total_semana_minutos % 60 }}min</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body text-center py-5">
+        <p class="text-muted mb-3">Registre su entrada o salida. Se usará su ubicación si el navegador lo permite.</p>
+        {% if mostrar_solo_salida and hora_entrada %}
+        <p class="mb-3 text-success"><strong>Entrada registrada a las {{ hora_entrada.strftime('%H:%M') }}</strong> del {{ hora_entrada.strftime('%d/%m/%Y') }}.</p>
+        {% endif %}
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            {% if not mostrar_solo_salida %}
+            <button type="button" class="btn btn-success btn-lg px-4" id="btn-entrada" data-tipo="entrada">
+                <i class="bi bi-box-arrow-in-right me-2"></i>Entrar
+            </button>
+            {% endif %}
+            {% if mostrar_solo_salida %}
+            <button type="button" class="btn btn-danger btn-lg px-4" id="btn-salida" data-tipo="salida">
+                <i class="bi bi-box-arrow-right me-2"></i>Salir
+            </button>
+            {% endif %}
+        </div>
+        <p id="fichaje-msg" class="mt-3 small text-muted"></p>
+        <p id="fichaje-zona" class="mt-1 small"></p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Resumen por día (esta semana)</div>
+    <div class="card-body p-0">
+        <table class="table table-sm table-striped mb-0">
+            <thead><tr><th>Día</th><th>Hora entrada</th><th>Hora salida</th><th>Minutos</th><th>Estado</th></tr></thead>
+            <tbody>
+                {% for d in por_dia_semana %}
+                {% for t in d.tramos %}
+                <tr>
+                    <td>{{ d.fecha.strftime('%d/%m') }}</td>
+                    <td>{{ t.hora_entrada.strftime('%H:%M') if t.hora_entrada else '—' }}</td>
+                    <td>{{ t.hora_salida.strftime('%H:%M') if t.hora_salida else '—' }}</td>
+                    <td>{{ t.minutos }} min</td>
+                    <td>{% if loop.index == d.tramos|length %}
+                        {% if d.completo %}<span class="text-success">Completo</span>{% else %}<span class="text-warning">Incompleto</span>{% endif %}
+                        {% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+                {% if d.tramos %}
+                <tr class="table-light">
+                    <td><strong>{{ d.fecha.strftime('%d/%m') }} total</strong></td>
+                    <td colspan="2"></td>
+                    <td><strong>{{ d.minutos }} min</strong></td>
+                    <td></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td>{{ d.fecha.strftime('%d/%m') }}</td>
+                    <td colspan="3" class="text-muted">Sin fichajes</td>
+                    <td>—</td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<meta name="csrf-token" content="{{ csrf_token() }}">
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    function actualizarReloj() {
+        var now = new Date();
+        document.getElementById('reloj').textContent = now.toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'medium' });
+    }
+    setInterval(actualizarReloj, 1000);
+    actualizarReloj();
+
+    // IP (desde el servidor no tenemos IP pública en JS; mostramos "—" o podemos pedirla por API)
+    document.getElementById('ip-cliente').textContent = '—';
+
+    function getCsrfToken() {
+        var m = document.querySelector('meta[name="csrf-token"]');
+        return m ? m.getAttribute('content') : '';
+    }
+
+    function fichar(tipo) {
+        var msg = document.getElementById('fichaje-msg');
+        var zona = document.getElementById('fichaje-zona');
+        msg.textContent = 'Obteniendo ubicación…';
+        zona.textContent = '';
+        if (!navigator.geolocation) {
+            enviarFichaje(tipo, null, null);
+            return;
+        }
+        navigator.geolocation.getCurrentPosition(
+            function(pos) {
+                msg.textContent = 'Enviando…';
+                enviarFichaje(tipo, pos.coords.latitude, pos.coords.longitude);
+            },
+            function() {
+                msg.textContent = 'Ubicación no disponible; se registrará sin coordenadas.';
+                enviarFichaje(tipo, null, null);
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+    }
+
+    function enviarFichaje(tipo, lat, lon) {
+        var msg = document.getElementById('fichaje-msg');
+        var zona = document.getElementById('fichaje-zona');
+        var payload = { tipo: tipo, latitude: lat, longitude: lon };
+        var opts = {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken()
+            },
+            body: JSON.stringify(payload)
+        };
+        fetch('{{ url_for("main.fichar") }}', opts)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.ok) {
+                    msg.textContent = 'Fichaje registrado: ' + tipo + '.';
+                    if (data.dentro_zona === true) zona.textContent = 'Dentro de zona permitida.';
+                    else if (data.dentro_zona === false) zona.textContent = 'Fuera de zona permitida.';
+                    zona.className = 'mt-1 small ' + (data.dentro_zona === true ? 'text-success' : (data.dentro_zona === false ? 'text-warning' : ''));
+                    setTimeout(function() { window.location.reload(); }, 1500);
+                } else {
+                    msg.textContent = 'Error: ' + (data.error || 'desconocido');
+                }
+            })
+            .catch(function() {
+                msg.textContent = 'Error de conexión.';
+            });
+    }
+
+    var btnEntrada = document.getElementById('btn-entrada');
+    var btnSalida = document.getElementById('btn-salida');
+    if (btnEntrada) btnEntrada.addEventListener('click', function() { fichar('entrada'); });
+    if (btnSalida) btnSalida.addEventListener('click', function() { fichar('salida'); });
+})();
+</script>
+{% endblock %}
